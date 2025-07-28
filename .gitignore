@@ -31,3 +31,10 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Local environment files and database credentials
+.env
+.env.*
+!.env.example
+/application-dev.properties
+/flyway.conf
