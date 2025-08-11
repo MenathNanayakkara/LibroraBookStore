@@ -2,7 +2,9 @@ package com.librorabookstore.controller;
 
 import com.librorabookstore.config.JwtUtil;
 import com.librorabookstore.model.User;
+import com.librorabookstore.model.Customer;
 import com.librorabookstore.service.UserService;
+import com.librorabookstore.service.CustomerService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -21,6 +23,8 @@ public class UserController {
     @Autowired
     private UserService userService;
 
+    @Autowired
+    private CustomerService customerService;
 
     @Autowired
     private JwtUtil jwtUtil;
@@ -167,6 +171,107 @@ public class UserController {
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                         .body(Map.of("error", "Invalid credentials"));
             }
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/register")
+    public ResponseEntity<?> registerUser(@RequestBody Map<String, String> userData) {
+        try {
+            String username = userData.get("username");
+            String email = userData.get("email");
+            String password = userData.get("password");
+            String userType = userData.get("userType");
+            String fullName = userData.get("fullName");
+            String phoneNumber = userData.get("phoneNumber");
+            String address = userData.get("address");
+
+            // Default to customer if userType is not provided
+            if (userType == null || userType.trim().isEmpty()) {
+                userType = "customer";
+            }
+
+            if (username == null || email == null || password == null) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("error", "Username, email, and password are required"));
+            }
+
+            // For customers, validate required fields
+            if (userType.equalsIgnoreCase("customer")) {
+                if (fullName == null || fullName.trim().isEmpty()) {
+                    return ResponseEntity.badRequest()
+                            .body(Map.of("error", "Full name is required for customer registration"));
+                }
+                if (phoneNumber == null || phoneNumber.trim().isEmpty()) {
+                    return ResponseEntity.badRequest()
+                            .body(Map.of("error", "Phone number is required for customer registration"));
+                }
+                if (address == null || address.trim().isEmpty()) {
+                    return ResponseEntity.badRequest()
+                            .body(Map.of("error", "Address is required for customer registration"));
+                }
+            }
+
+            // Check if username already exists
+            if (userService.findUserByUsername(username).isPresent()) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("error", "Username is already taken. Please choose a different username."));
+            }
+
+            // Check if email already exists
+            if (userService.findUserByEmail(email).isPresent()) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("error", "Email address is already registered. Please use a different email address."));
+            }
+
+            // Create new user
+            User newUser = new User();
+            newUser.setUsername(username);
+            newUser.setEmail(email);
+            newUser.setPassword(password);
+            newUser.setUserType(User.UserType.valueOf(userType.toLowerCase()));
+            newUser.setIsActive(true);
+
+            User savedUser = userService.saveUser(newUser);
+
+            // If user type is customer, also create a customer record
+            if (savedUser.getUserType() == User.UserType.customer) {
+                try {
+                    Customer customer = new Customer();
+                    customer.setName(fullName != null ? fullName : username); // Use provided fullName or username
+                    customer.setEmail(email);
+                    customer.setPassword(password); // Will be encoded by CustomerService
+                    customer.setAddress(address != null ? address : "Address not provided");
+                    customer.setPhone(phoneNumber != null ? phoneNumber : "+1234567890");
+                    customer.setUser(savedUser); // Link to the user
+
+                    customerService.saveCustomer(customer);
+                } catch (Exception e) {
+                    // If customer creation fails, clean up the user record
+                    userService.deleteUser(savedUser.getId());
+                    throw new RuntimeException("Failed to create customer profile: " + e.getMessage());
+                }
+            }
+
+            // Generate JWT token
+            String token = jwtUtil.generateToken(savedUser.getUsername(), savedUser.getUserType().name(), savedUser.getId());
+
+            // Return user data with token
+            Map<String, Object> response = Map.of(
+                "user", Map.of(
+                    "id", savedUser.getId(),
+                    "username", savedUser.getUsername(),
+                    "email", savedUser.getEmail(),
+                    "userType", savedUser.getUserType().name(),
+                    "isActive", savedUser.getIsActive(),
+                    "createdAt", savedUser.getCreatedAt()
+                ),
+                "token", token,
+                "message", "Registration successful"
+            );
+
+            return ResponseEntity.status(HttpStatus.CREATED).body(response);
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
