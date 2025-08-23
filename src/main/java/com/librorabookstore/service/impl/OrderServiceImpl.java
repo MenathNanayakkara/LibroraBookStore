@@ -6,6 +6,7 @@ import com.librorabookstore.repository.OrderItemRepository;
 import com.librorabookstore.repository.CustomerRepository;
 import com.librorabookstore.repository.BookRepository;
 import com.librorabookstore.service.OrderService;
+import com.librorabookstore.service.PromotionApplicationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -15,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -33,6 +35,8 @@ public class OrderServiceImpl implements OrderService {
     private BookRepository bookRepository;
 
 
+    @Autowired
+    private PromotionApplicationService promotionApplicationService;
 
     @Override
     public Order createOrder(Order order, List<OrderItem> orderItems) {
@@ -42,6 +46,9 @@ public class OrderServiceImpl implements OrderService {
 
         // Validate books and calculate original total
         BigDecimal originalTotalAmount = BigDecimal.ZERO;
+        Map<Long, Integer> bookQuantities = new HashMap<>();
+        Map<Long, BigDecimal> bookPrices = new HashMap<>();
+        List<Long> bookIds = new ArrayList<>();
 
         for (OrderItem item : orderItems) {
             Book book = bookRepository.findById(item.getBook().getId())
@@ -52,17 +59,44 @@ public class OrderServiceImpl implements OrderService {
                 throw new RuntimeException("Insufficient stock for book: " + book.getTitle());
             }
 
-            // Set the order item price from the current book price
+            // Set original price and store for discount calculation
             item.setOriginalPrice(book.getPrice());
             item.setPrice(book.getPrice());
 
+            bookQuantities.put(book.getId(), item.getQuantity());
+            bookPrices.put(book.getId(), book.getPrice());
+            bookIds.add(book.getId());
 
             originalTotalAmount = originalTotalAmount.add(item.getSubtotal());
         }
 
-        BigDecimal totalDiscountAmount = BigDecimal.ZERO;
-        BigDecimal finalTotalAmount = originalTotalAmount;
-        String appliedPromotionIds = "[]";
+        // Calculate discounts using promotion service
+        BigDecimal totalDiscountAmount = promotionApplicationService.calculateTotalDiscount(bookQuantities, bookPrices);
+        List<Promotion> applicablePromotions = promotionApplicationService.findApplicablePromotions(bookIds);
+
+        // Apply discounts to order items
+        for (OrderItem item : orderItems) {
+            Promotion bestPromotion = promotionApplicationService.getBestPromotionForBook(item.getBook().getId(), applicablePromotions);
+
+            if (bestPromotion != null) {
+                // Calculate discount for this item
+                BigDecimal itemDiscountAmount = item.getOriginalPrice().multiply(bestPromotion.getDiscountPercent().divide(new BigDecimal("100")));
+                BigDecimal discountedPrice = item.getOriginalPrice().subtract(itemDiscountAmount);
+
+                item.setDiscountAmount(itemDiscountAmount);
+                item.setPrice(discountedPrice);
+                item.setAppliedPromotionId(bestPromotion.getId());
+                item.setDiscountPercentage(bestPromotion.getDiscountPercent());
+            }
+        }
+
+        // Calculate final total after discounts
+        BigDecimal finalTotalAmount = originalTotalAmount.subtract(totalDiscountAmount);
+
+        // Store promotion IDs as JSON string
+        String appliedPromotionIds = applicablePromotions.stream()
+                .map(p -> p.getId().toString())
+                .collect(Collectors.joining(",", "[", "]"));
 
         order.setCustomerName(customer.getName());
         order.setOriginalTotalAmount(originalTotalAmount);

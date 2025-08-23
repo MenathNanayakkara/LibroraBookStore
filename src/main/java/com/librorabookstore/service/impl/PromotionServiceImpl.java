@@ -5,9 +5,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.librorabookstore.model.Promotion;
 import com.librorabookstore.repository.PromotionRepository;
 import com.librorabookstore.service.PromotionService;
+import com.librorabookstore.service.BookDiscountService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -28,6 +30,9 @@ public class PromotionServiceImpl implements PromotionService {
     private PromotionRepository promotionRepository;
 
 
+    @Autowired
+    @Lazy
+    private BookDiscountService bookDiscountService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -55,6 +60,16 @@ public class PromotionServiceImpl implements PromotionService {
             Promotion saved = promotionRepository.save(promotion);
             // Force flush to ensure immediate persistence
             promotionRepository.flush();
+
+            // Update book discounts after promotion is created
+            try {
+                logger.info("Updating book discounts for new promotion ID: {}", saved.getId());
+                bookDiscountService.updateAllBookDiscounts();
+                logger.info("Book discounts updated successfully for new promotion ID: {}", saved.getId());
+            } catch (Exception e) {
+                logger.error("Failed to update book discounts for new promotion ID {}: {}", saved.getId(), e.getMessage(), e);
+                // Don't fail the promotion creation if book discount update fails
+            }
 
             logger.info("Promotion saved successfully with ID: {}", saved.getId());
             return saved;
@@ -89,6 +104,16 @@ public class PromotionServiceImpl implements PromotionService {
             validatePromotionDates(existingPromotion);
 
         Promotion updated = promotionRepository.save(existingPromotion);
+
+            // Update book discounts after promotion is updated
+            try {
+                logger.info("Updating book discounts for promotion ID: {}", id);
+                bookDiscountService.updateAllBookDiscounts();
+                logger.info("Book discounts updated successfully for promotion ID: {}", id);
+            } catch (Exception e) {
+                logger.error("Failed to update book discounts for promotion ID {}: {}", id, e.getMessage(), e);
+                // Don't fail the promotion update if book discount update fails
+            }
 
             logger.info("Promotion updated successfully with ID: {}", id);
         return updated;
