@@ -5,7 +5,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.librorabookstore.model.Promotion;
 import com.librorabookstore.repository.PromotionRepository;
 import com.librorabookstore.service.PromotionService;
+import com.librorabookstore.service.AuditService;
 import com.librorabookstore.service.BookDiscountService;
+import com.librorabookstore.model.AuditLog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +31,8 @@ public class PromotionServiceImpl implements PromotionService {
     @Autowired
     private PromotionRepository promotionRepository;
 
+    @Autowired
+    private AuditService auditService;
 
     @Autowired
     @Lazy
@@ -70,6 +74,25 @@ public class PromotionServiceImpl implements PromotionService {
                 logger.error("Failed to update book discounts for new promotion ID {}: {}", saved.getId(), e.getMessage(), e);
                 // Don't fail the promotion creation if book discount update fails
             }
+
+            // Log the promotion creation action (disabled for stability)
+            // try {
+            //     String auditDetails = String.format(
+            //         "Marketing campaign created: '%s' (Discount: %s%%, Start: %s, End: %s, Active: %s)",
+            //         saved.getTitle(),
+            //         saved.getDiscountPercent(),
+            //         saved.getStartDate(),
+            //         saved.getEndDate(),
+            //         saved.isActive()
+            //     );
+            //
+            //     auditService.logAction(AuditLog.UserType.ADMIN, null, saved.getCreatedBy(),
+            //                          AuditLog.ActionType.CREATE, "marketing_campaign", saved.getId(),
+            //                          saved.getTitle(),
+            //                          auditDetails);
+            // } catch (Exception auditException) {
+            //     logger.warn("Failed to log audit action: {}", auditException.getMessage());
+            // }
 
             logger.info("Promotion saved successfully with ID: {}", saved.getId());
             return saved;
@@ -115,6 +138,25 @@ public class PromotionServiceImpl implements PromotionService {
                 // Don't fail the promotion update if book discount update fails
             }
 
+            // Log the promotion update action (temporarily disabled)
+            // try {
+            //     String auditDetails = String.format(
+            //         "Marketing campaign updated: '%s' (Discount: %s%%, Start: %s, End: %s, Active: %s)",
+            //         updated.getTitle(),
+            //         updated.getDiscountPercent(),
+            //         updated.getStartDate(),
+            //         updated.getEndDate(),
+            //         updated.isActive()
+            //     );
+            //
+            //     auditService.logAction(AuditLog.UserType.ADMIN, null, updated.getCreatedBy(),
+            //                          AuditLog.ActionType.UPDATE, "marketing_campaign", updated.getId(),
+            //                          updated.getTitle(),
+            //                          auditDetails);
+            // } catch (Exception auditException) {
+            //     logger.warn("Failed to log audit action: {}", auditException.getMessage());
+            // }
+
             logger.info("Promotion updated successfully with ID: {}", id);
         return updated;
         } catch (Exception e) {
@@ -132,6 +174,16 @@ public class PromotionServiceImpl implements PromotionService {
                 .orElseThrow(() -> new RuntimeException("Promotion not found with id: " + id));
 
             promotionRepository.deleteById(id);
+
+            // Log the promotion deletion action (disabled for stability)
+            // try {
+            //     auditService.logAction(AuditLog.UserType.ADMIN, null, promotion.getCreatedBy(),
+            //                          AuditLog.ActionType.DELETE, "marketing_campaign", id,
+            //                          promotion.getTitle(),
+            //                          "Marketing campaign deleted");
+            // } catch (Exception auditException) {
+            //     logger.warn("Failed to log audit action: {}", auditException.getMessage());
+            // }
 
             logger.info("Promotion deleted successfully with ID: {}", id);
         } catch (Exception e) {

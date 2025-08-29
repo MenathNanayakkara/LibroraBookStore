@@ -1,7 +1,9 @@
 package com.librorabookstore.service.impl;
 
+import com.librorabookstore.model.AuditLog;
 import com.librorabookstore.model.User;
 import com.librorabookstore.repository.UserRepository;
+import com.librorabookstore.service.AuditService;
 import com.librorabookstore.service.UserService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -17,10 +19,12 @@ public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final AuditService auditService;
 
-    public UserServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public UserServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder, AuditService auditService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.auditService = auditService;
     }
 
     @Override
@@ -34,6 +38,11 @@ public class UserServiceImpl implements UserService {
         user.setPassword(passwordEncoder.encode(user.getPassword()));
         User savedUser = userRepository.save(user);
 
+        // Log the user creation action
+        auditService.logUserAction(AuditLog.ActionType.CREATE, "user", savedUser.getId(),
+                                 savedUser.getUsername(),
+                                 "User created: " + savedUser.getUsername() + " (" + savedUser.getEmail() + "), Type: " + savedUser.getUserType(),
+                                 savedUser.getId(), savedUser.getUsername());
 
         return savedUser;
     }
@@ -76,6 +85,11 @@ public class UserServiceImpl implements UserService {
 
         User updatedUser = userRepository.save(existingUser);
 
+        // Log the user update action
+        auditService.logUserAction(AuditLog.ActionType.UPDATE, "user", updatedUser.getId(),
+                                 updatedUser.getUsername(),
+                                 "User updated: " + updatedUser.getUsername() + " (" + updatedUser.getEmail() + ")",
+                                 updatedUser.getId(), updatedUser.getUsername());
 
         return updatedUser;
     }
@@ -129,6 +143,11 @@ public class UserServiceImpl implements UserService {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("User not found with id: " + id));
 
+        // Log the user deletion action
+        auditService.logUserAction(AuditLog.ActionType.DELETE, "user", user.getId(),
+                                 user.getUsername(),
+                                 "User deleted: " + user.getUsername() + " (" + user.getEmail() + ")",
+                                 user.getId(), user.getUsername());
 
         userRepository.deleteById(id);
     }
@@ -177,6 +196,12 @@ public class UserServiceImpl implements UserService {
         user.setIsActive(!user.getIsActive());
         User updatedUser = userRepository.save(user);
 
+        // Log the status change action
+        String action = updatedUser.getIsActive() ? "activated" : "deactivated";
+        auditService.logUserAction(AuditLog.ActionType.UPDATE, "user", updatedUser.getId(),
+                                 updatedUser.getUsername(),
+                                 "User " + action + ": " + updatedUser.getUsername(),
+                                 updatedUser.getId(), updatedUser.getUsername());
 
         return updatedUser;
     }

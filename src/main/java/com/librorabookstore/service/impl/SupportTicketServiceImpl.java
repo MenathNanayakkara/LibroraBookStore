@@ -1,7 +1,9 @@
 package com.librorabookstore.service.impl;
 
+import com.librorabookstore.model.AuditLog;
 import com.librorabookstore.model.SupportTicket;
 import com.librorabookstore.repository.SupportTicketRepository;
+import com.librorabookstore.service.AuditService;
 import com.librorabookstore.service.SupportTicketService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -18,6 +20,8 @@ public class SupportTicketServiceImpl implements SupportTicketService {
     @Autowired
     private SupportTicketRepository supportTicketRepository;
 
+    @Autowired
+    private AuditService auditService;
 
     @Override
     public List<SupportTicket> getAllTickets() {
@@ -98,6 +102,11 @@ public class SupportTicketServiceImpl implements SupportTicketService {
     public SupportTicket saveTicket(SupportTicket ticket) {
         SupportTicket savedTicket = supportTicketRepository.save(ticket);
 
+        // Log the support ticket creation action (customer action)
+        auditService.logCustomerAction(AuditLog.ActionType.CREATE, "support_ticket", savedTicket.getId(),
+                                      "Ticket #" + savedTicket.getId(),
+                                      "Customer " + savedTicket.getCustomerName() + " created support ticket #" + savedTicket.getId() + ": " + savedTicket.getSubject(),
+                                      savedTicket.getCustomerId(), savedTicket.getCustomerName());
 
         return savedTicket;
     }
@@ -106,10 +115,24 @@ public class SupportTicketServiceImpl implements SupportTicketService {
     public SupportTicket updateTicket(Long id, SupportTicket ticket) {
         SupportTicket existingTicket = getTicketById(id);
         if (existingTicket != null) {
+            // Store old values for audit log
+            SupportTicket oldTicket = new SupportTicket();
+            oldTicket.setId(existingTicket.getId());
+            oldTicket.setSubject(existingTicket.getSubject());
+            oldTicket.setMessage(existingTicket.getMessage());
+            oldTicket.setStatus(existingTicket.getStatus());
+            oldTicket.setPriority(existingTicket.getPriority());
+
             ticket.setId(id);
             ticket.setCreatedAt(existingTicket.getCreatedAt());
             SupportTicket updatedTicket = supportTicketRepository.save(ticket);
 
+            // Log the support ticket update action (customer action)
+            auditService.logCustomerActionWithValues(AuditLog.ActionType.UPDATE, "support_ticket", updatedTicket.getId(),
+                                                    "Ticket #" + updatedTicket.getId(),
+                                                    oldTicket, updatedTicket,
+                                                    "Customer " + updatedTicket.getCustomerName() + " updated support ticket #" + updatedTicket.getId(),
+                                                    updatedTicket.getCustomerId(), updatedTicket.getCustomerName());
 
             return updatedTicket;
         }
@@ -121,10 +144,17 @@ public class SupportTicketServiceImpl implements SupportTicketService {
         SupportTicket ticket = getTicketById(id);
         if (ticket != null) {
             try {
+                SupportTicket.Status oldStatus = ticket.getStatus();
                 String normalizedStatus = status.toLowerCase().replace("-", "_");
                 ticket.setStatus(SupportTicket.Status.valueOf(normalizedStatus));
                 SupportTicket updatedTicket = supportTicketRepository.save(ticket);
 
+                // Log the support ticket status update action (admin action)
+                auditService.logAction(AuditLog.UserType.ADMIN, 1L, "System Admin",
+                                     AuditLog.ActionType.UPDATE, "support_ticket", updatedTicket.getId(),
+                                     "Ticket #" + updatedTicket.getId(),
+                                     null, null,
+                                     "Support ticket #" + updatedTicket.getId() + " status changed from " + oldStatus + " to " + status + " for customer " + updatedTicket.getCustomerName());
 
                 return updatedTicket;
             } catch (IllegalArgumentException e) {
@@ -156,6 +186,12 @@ public class SupportTicketServiceImpl implements SupportTicketService {
             ticket.setAdminReply(adminReply);
             SupportTicket updatedTicket = supportTicketRepository.save(ticket);
 
+            // Log the admin reply action
+            auditService.logAction(AuditLog.UserType.ADMIN, 1L, "System Admin",
+                                 AuditLog.ActionType.UPDATE, "support_ticket", updatedTicket.getId(),
+                                 "Ticket #" + updatedTicket.getId(),
+                                 null, null,
+                                 "Admin replied to support ticket #" + updatedTicket.getId() + " for customer " + updatedTicket.getCustomerName());
 
             return updatedTicket;
         }
@@ -166,6 +202,12 @@ public class SupportTicketServiceImpl implements SupportTicketService {
     public void deleteTicket(Long id) {
         SupportTicket ticket = getTicketById(id);
         if (ticket != null) {
+            // Log the support ticket deletion action before deleting
+            auditService.logAction(AuditLog.UserType.ADMIN, 1L, "System Admin",
+                                 AuditLog.ActionType.DELETE, "support_ticket", ticket.getId(),
+                                 "Ticket #" + ticket.getId(),
+                                 null, null,
+                                 "Support ticket #" + ticket.getId() + " deleted for customer " + ticket.getCustomerName());
 
             supportTicketRepository.deleteById(id);
         }

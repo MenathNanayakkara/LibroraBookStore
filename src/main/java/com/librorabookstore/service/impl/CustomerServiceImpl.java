@@ -2,9 +2,11 @@
 
 package com.librorabookstore.service.impl;
 
+import com.librorabookstore.model.AuditLog;
 import com.librorabookstore.model.Customer;
 import com.librorabookstore.model.User;
 import com.librorabookstore.repository.CustomerRepository;
+import com.librorabookstore.service.AuditService;
 import com.librorabookstore.service.CustomerService;
 import com.librorabookstore.service.UserService;
 import org.springframework.data.domain.Page;
@@ -20,11 +22,13 @@ import java.util.Optional;
 public class CustomerServiceImpl implements CustomerService {
 
     private final CustomerRepository customerRepository;
+    private final AuditService auditService;
     private final UserService userService;
 
     // ✅ Constructor injection (preferred over @Autowired field)
-    public CustomerServiceImpl(CustomerRepository customerRepository, UserService userService) {
+    public CustomerServiceImpl(CustomerRepository customerRepository, AuditService auditService, UserService userService) {
         this.customerRepository = customerRepository;
+        this.auditService = auditService;
         this.userService = userService;
     }
 
@@ -62,6 +66,11 @@ public class CustomerServiceImpl implements CustomerService {
 
         Customer savedCustomer = customerRepository.save(customer);
 
+        // Log the customer creation action
+        auditService.logCustomerAction(AuditLog.ActionType.CREATE, "customer", savedCustomer.getId(),
+                                      savedCustomer.getName(),
+                                      "Customer created: " + savedCustomer.getName() + " (" + savedCustomer.getEmail() + ") with user account",
+                                      savedCustomer.getId(), savedCustomer.getName());
 
         return savedCustomer;
     }
@@ -70,6 +79,14 @@ public class CustomerServiceImpl implements CustomerService {
     public Customer updateCustomer(Long id, Customer customerDetails) {
         Customer customer = customerRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Customer not found with id: " + id));
+
+        // Store old values for audit log
+        Customer oldCustomer = new Customer();
+        oldCustomer.setId(customer.getId());
+        oldCustomer.setName(customer.getName());
+        oldCustomer.setEmail(customer.getEmail());
+        oldCustomer.setAddress(customer.getAddress());
+        oldCustomer.setPhone(customer.getPhone());
 
         // Only update non-null fields with uniqueness checks
         if (customerDetails.getName() != null && !customerDetails.getName().trim().isEmpty()) {
@@ -100,6 +117,17 @@ public class CustomerServiceImpl implements CustomerService {
 
         Customer updatedCustomer = customerRepository.save(customer);
 
+        // Log the customer update action
+        try {
+            auditService.logCustomerActionWithValues(AuditLog.ActionType.UPDATE, "customer", updatedCustomer.getId(),
+                                                    updatedCustomer.getName(), oldCustomer, updatedCustomer,
+                                                    "Customer updated: " + updatedCustomer.getName(),
+                                                    updatedCustomer.getId(), updatedCustomer.getName());
+        } catch (Exception e) {
+            // Don't let audit logging failure affect customer update
+            System.err.println("Failed to log customer update: " + e.getMessage());
+        }
+
         return updatedCustomer;
     }
 
@@ -108,6 +136,11 @@ public class CustomerServiceImpl implements CustomerService {
         Customer customerToDelete = customerRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Customer not found with id: " + id));
 
+        // Log the customer deletion action before deleting
+        auditService.logCustomerAction(AuditLog.ActionType.DELETE, "customer", customerToDelete.getId(),
+                                      customerToDelete.getName(),
+                                      "Customer deleted: " + customerToDelete.getName() + " (" + customerToDelete.getEmail() + ")",
+                                      customerToDelete.getId(), customerToDelete.getName());
 
         customerRepository.deleteById(id);
     }

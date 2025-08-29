@@ -5,6 +5,7 @@ import com.librorabookstore.repository.OrderRepository;
 import com.librorabookstore.repository.OrderItemRepository;
 import com.librorabookstore.repository.CustomerRepository;
 import com.librorabookstore.repository.BookRepository;
+import com.librorabookstore.service.AuditService;
 import com.librorabookstore.service.OrderService;
 import com.librorabookstore.service.PromotionApplicationService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +35,8 @@ public class OrderServiceImpl implements OrderService {
     @Autowired
     private BookRepository bookRepository;
 
+    @Autowired
+    private AuditService auditService;
 
     @Autowired
     private PromotionApplicationService promotionApplicationService;
@@ -120,6 +123,11 @@ public class OrderServiceImpl implements OrderService {
             bookRepository.save(book);
         }
 
+        // Log the order creation action (customer action)
+        auditService.logCustomerAction(AuditLog.ActionType.CREATE, "order", savedOrder.getId(),
+                                      "Order #" + savedOrder.getId(),
+                                      "Customer " + customer.getName() + " placed order #" + savedOrder.getId() + " for $" + savedOrder.getTotalAmount(),
+                                      savedOrder.getCustomerId(), customer.getName());
 
         return savedOrder;
     }
@@ -134,9 +142,17 @@ public class OrderServiceImpl implements OrderService {
             throw new RuntimeException("Cannot change status of a cancelled order");
         }
 
+        Order.Status oldStatus = order.getStatus();
         order.setStatus(status);
         Order updatedOrder = orderRepository.save(order);
 
+        // Log the order status update action (admin action)
+        // Use system user ID 1 for API-triggered updates
+        auditService.logAction(AuditLog.UserType.ADMIN, 1L, "System",
+                             AuditLog.ActionType.UPDATE, "order", updatedOrder.getId(),
+                             "Order #" + updatedOrder.getId(),
+                             null, null,
+                             "Order #" + updatedOrder.getId() + " status changed from " + oldStatus + " to " + status + " for customer " + updatedOrder.getCustomerName());
 
         // Return the order with order items to avoid Hibernate proxy issues
         return orderRepository.findByIdWithOrderItems(updatedOrder.getId());
@@ -152,6 +168,11 @@ public class OrderServiceImpl implements OrderService {
             throw new RuntimeException("Only placed orders can be deleted");
         }
 
+        // Log the order deletion action before deleting
+        auditService.logCustomerAction(AuditLog.ActionType.DELETE, "order", order.getId(),
+                                      "Order #" + order.getId(),
+                                      "Customer " + order.getCustomerName() + " deleted order #" + order.getId(),
+                                      order.getCustomerId(), order.getCustomerName());
 
         // Restore book stock
         for (OrderItem item : order.getOrderItems()) {
@@ -173,6 +194,12 @@ public class OrderServiceImpl implements OrderService {
             throw new RuntimeException("Admins can only delete cancelled orders");
         }
 
+        // Log the order deletion action as admin action
+        auditService.logAction(AuditLog.UserType.ADMIN, 1L, "Admin",
+                             AuditLog.ActionType.DELETE, "order", order.getId(),
+                             "Order #" + order.getId(),
+                             null, null,
+                             "Admin deleted cancelled order #" + order.getId() + " for customer " + order.getCustomerName());
 
         // No need to restore book stock for cancelled orders as they were never processed
 

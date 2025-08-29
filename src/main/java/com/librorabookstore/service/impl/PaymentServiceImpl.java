@@ -2,10 +2,12 @@ package com.librorabookstore.service.impl;
 
 import com.librorabookstore.model.Payment;
 import com.librorabookstore.model.Order;
+import com.librorabookstore.model.AuditLog;
 import com.librorabookstore.repository.PaymentRepository;
 import com.librorabookstore.repository.OrderRepository;
 import com.librorabookstore.service.PaymentService;
 import com.librorabookstore.service.OrderService;
+import com.librorabookstore.service.AuditService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -31,6 +33,8 @@ public class PaymentServiceImpl implements PaymentService {
     @Autowired
     private OrderService orderService;
 
+    @Autowired
+    private AuditService auditService;
 
     @Override
     public Payment createPayment(Payment payment) {
@@ -132,6 +136,7 @@ public class PaymentServiceImpl implements PaymentService {
             Optional<Order> orderOpt = orderRepository.findById(orderId);
             if (orderOpt.isPresent()) {
                 Order order = orderOpt.get();
+                Order.PaymentStatus oldOrderPaymentStatus = order.getPaymentStatus();
                 Order.PaymentStatus newOrderPaymentStatus;
 
                 // Map payment status to order payment status
@@ -150,7 +155,28 @@ public class PaymentServiceImpl implements PaymentService {
                 order.setPaymentStatus(newOrderPaymentStatus);
                 orderRepository.save(order);
 
+                // Log the payment status update action
+                Map<String, String> oldValues = new HashMap<>();
+                oldValues.put("paymentStatus", oldPaymentStatus.toString());
+                oldValues.put("orderPaymentStatus", oldOrderPaymentStatus.toString());
 
+                Map<String, String> newValues = new HashMap<>();
+                newValues.put("paymentStatus", status.toString());
+                newValues.put("orderPaymentStatus", newOrderPaymentStatus.toString());
+
+                auditService.logAdminActionWithValues(
+                    AuditLog.ActionType.UPDATE,
+                    "payment",
+                    paymentId,
+                    "Payment #" + paymentId + " for Order #" + order.getId(),
+                    oldValues,
+                    newValues,
+                    "Payment #" + paymentId + " status changed from " + oldPaymentStatus + " to " + status +
+                    " for Order #" + order.getId() + " (Customer: " + customerName + "). " +
+                    (adminNotes != null ? "Admin notes: " + adminNotes : ""),
+                    adminId != null ? adminId : 1L,
+                    adminName != null ? adminName : "System Admin"
+                );
             } else {
                 System.err.println("Order not found with ID: " + orderId + " for payment " + paymentId);
             }
