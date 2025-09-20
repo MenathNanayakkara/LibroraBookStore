@@ -9,6 +9,7 @@ import { AppLayout } from "./components/layout/AppLayout";
 import Auth from "./pages/Auth";
 import Profile from "./pages/Profile";
 import Admin from "./pages/Admin";
+import Inventory from "./pages/Inventory";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -25,6 +26,11 @@ const App = () => (
             <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
               <Route index element={<Navigate to="/profile" replace />} />
               <Route path="/profile" element={<Profile />} />
+              <Route path="/inventory" element={
+                <ProtectedRoute allowedRoles={['admin', 'super_admin', 'manager', 'inventory_staff']}>
+                  <Inventory />
+                </ProtectedRoute>
+              } />
               <Route path="/admin" element={
                 <ProtectedRoute allowedRoles={['admin', 'super_admin', 'manager']}>
                   <Admin />

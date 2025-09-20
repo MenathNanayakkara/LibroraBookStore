@@ -1,5 +1,5 @@
 // API service for connecting to Spring Boot backend
-import type { User } from '@/types/common';
+import type { Book, User } from '@/types/common';
 
 const API_BASE_URL = 'http://localhost:8080/api';
 
@@ -47,7 +47,7 @@ class ApiService {
 
   // Books API
   async getBooks() {
-    return this.request('/books');
+    return this.request<Book[]>('/books');
   }
 
   async getAllBooks() {
@@ -125,7 +125,7 @@ class ApiService {
   }
 
   async getCategories() {
-    return this.request('/books/categories');
+    return this.request<string[]>('/books/categories');
   }
 
   // Customers API
