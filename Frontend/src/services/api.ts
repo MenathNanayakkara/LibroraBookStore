@@ -1,5 +1,7 @@
 // API service for connecting to Spring Boot backend
 import type { Book, User } from '@/types/common';
+import type { Order } from '@/types/order';
+import type { Promotion } from '@/types/promotion';
 
 const API_BASE_URL = 'http://localhost:8080/api';
 
@@ -206,7 +208,7 @@ class ApiService {
   }
 
   async createOrderFromCart(cartData: any) {
-    return this.request('/orders/from-cart', {
+    return this.request<Order>('/orders/from-cart', {
       method: 'POST',
       body: JSON.stringify(cartData),
     });
@@ -291,14 +293,14 @@ class ApiService {
   }
 
   async getApplicablePromotions(request: { bookIds: number[] }) {
-    return this.request('/promotions/applicable', {
+    return this.request<Promotion[]>('/promotions/applicable', {
       method: 'POST',
       body: JSON.stringify(request),
     });
   }
 
   async calculatePromotionDiscount(request: { bookQuantities: Record<string, number>, bookPrices: Record<string, number> }) {
-    return this.request('/promotions/calculate-discount', {
+    return this.request<{ totalDiscount: number; discountAmount: number }>('/promotions/calculate-discount', {
       method: 'POST',
       body: JSON.stringify(request),
     });
