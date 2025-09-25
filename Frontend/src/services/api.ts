@@ -197,7 +197,7 @@ class ApiService {
   }
 
   async getOrdersByUserId(userId: string) {
-    return this.request(`/orders/user/${userId}`);
+    return this.request<Order[]>(`/orders/user/${userId}`);
   }
 
   async createOrder(order: any) {

@@ -332,8 +332,8 @@ const Cart = () => {
       // Clear the cart after successful order creation
       clearCart();
 
-      // Calculate final amount with discount
-      const finalAmount = getCartTotal() - displayDiscount;
+      // Use the confirmed order total returned by the backend
+      const finalAmount = createdOrder.totalAmount;
 
       // Navigate to payment page with the created order details
       navigate(`/payment?orderId=${createdOrder.id}&amount=${finalAmount}`);
