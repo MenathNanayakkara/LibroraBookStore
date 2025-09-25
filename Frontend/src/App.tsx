@@ -13,6 +13,7 @@ import Inventory from "./pages/Inventory";
 import Customer from "./pages/Customer";
 import Cart from "./pages/Cart";
 import MyOrders from "./pages/MyOrders";
+import Sales from "./pages/Sales";
 import { CartProvider } from "./contexts/CartContext";
 import NotFound from "./pages/NotFound";
 
@@ -35,6 +36,11 @@ const App = () => (
                   </ProtectedRoute>
                 } />
                 <Route path="/profile" element={<Profile />} />
+                <Route path="/sales" element={
+                  <ProtectedRoute allowedRoles={['admin', 'super_admin', 'manager', 'sales_staff']}>
+                    <Sales />
+                  </ProtectedRoute>
+                } />
                 <Route path="/orders" element={
                   <ProtectedRoute allowedRoles={['customer']}>
                     <MyOrders />

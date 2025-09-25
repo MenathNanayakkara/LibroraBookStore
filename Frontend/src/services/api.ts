@@ -174,7 +174,7 @@ class ApiService {
 
   // Orders API
   async getOrders() {
-    return this.request('/orders');
+    return this.request<Order[]>('/orders');
   }
 
   async getOrdersPaginated(page = 0, size = 10, keyword = '', status?: string, paymentStatus?: string) {
@@ -240,7 +240,7 @@ class ApiService {
   }
 
   async getOrderStats() {
-    return this.request('/orders/revenue');
+    return this.request<{ totalRevenue: number; totalOrders: number; processingOrders: number }>('/orders/revenue');
   }
 
   // Promotions API
