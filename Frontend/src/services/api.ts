@@ -2,6 +2,7 @@
 import type { Book, User } from '@/types/common';
 import type { Order } from '@/types/order';
 import type { Promotion } from '@/types/promotion';
+import type { Payment } from '@/types/payment';
 
 const API_BASE_URL = 'http://localhost:8080/api';
 
@@ -457,7 +458,7 @@ class ApiService {
   }
 
   async getPaymentById(id: string) {
-    return this.request(`/payments/${id}`);
+    return this.request<Payment>(`/payments/${id}`);
   }
 
   async getPaymentsByCustomer(customerId: string) {
@@ -465,11 +466,11 @@ class ApiService {
   }
 
   async getPaymentsByUserId(userId: string) {
-    return this.request(`/payments/user/${userId}`);
+    return this.request<Payment[]>(`/payments/user/${userId}`);
   }
 
   async createPayment(payment: any) {
-    return this.request('/payments', {
+    return this.request<Payment>('/payments', {
       method: 'POST',
       body: JSON.stringify(payment),
     });
