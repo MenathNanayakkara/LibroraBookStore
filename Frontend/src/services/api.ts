@@ -54,7 +54,7 @@ class ApiService {
   }
 
   async getAllBooks() {
-    return this.request('/books');
+    return this.request<Book[]>('/books');
   }
 
   // Users API
@@ -246,7 +246,7 @@ class ApiService {
 
   // Promotions API
   async getPromotions() {
-    return this.request('/promotions');
+    return this.request<Promotion[]>('/promotions');
   }
 
   async getPromotionsPaginated(page = 0, size = 12, keyword = '', active?: boolean) {
@@ -268,14 +268,14 @@ class ApiService {
   }
 
   async createPromotion(promotion: any) {
-    return this.request('/promotions', {
+    return this.request<Promotion>('/promotions', {
       method: 'POST',
       body: JSON.stringify(promotion),
     });
   }
 
   async updatePromotion(id: string, promotion: any) {
-    return this.request(`/promotions/${id}`, {
+    return this.request<Promotion>(`/promotions/${id}`, {
       method: 'PUT',
       body: JSON.stringify(promotion),
     });
