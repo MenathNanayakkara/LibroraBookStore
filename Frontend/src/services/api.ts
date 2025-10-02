@@ -1,8 +1,14 @@
 // API service for connecting to Spring Boot backend
-import type { Book, User } from '@/types/common';
+import type { Book, SupportTicket, User } from '@/types/common';
 import type { Order } from '@/types/order';
 import type { Promotion } from '@/types/promotion';
 import type { Payment } from '@/types/payment';
+
+type SupportTicketResponse = Omit<SupportTicket, 'id' | 'customerId' | 'status'> & {
+  id: number;
+  customerId: number;
+  status: 'open' | 'in_progress' | 'resolved' | 'closed';
+};
 
 const API_BASE_URL = 'http://localhost:8080/api';
 
@@ -309,7 +315,7 @@ class ApiService {
 
   // Support Tickets API
   async getSupportTickets() {
-    return this.request('/support-tickets');
+    return this.request<SupportTicketResponse[]>('/support-tickets');
   }
 
   async getSupportTicketsPaginated(page = 0, size = 10, keyword = '', status?: string, priority?: string) {
@@ -328,11 +334,11 @@ class ApiService {
   }
 
   async getSupportTicketsByCustomer(customerId: string) {
-    return this.request(`/support-tickets/customer/${customerId}`);
+    return this.request<SupportTicketResponse[]>(`/support-tickets/customer/${customerId}`);
   }
 
   async createSupportTicket(ticket: any) {
-    return this.request('/support-tickets', {
+    return this.request<SupportTicketResponse>('/support-tickets', {
       method: 'POST',
       body: JSON.stringify(ticket),
     });

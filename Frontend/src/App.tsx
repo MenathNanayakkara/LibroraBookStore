@@ -20,6 +20,8 @@ import PaymentDetails from "./pages/PaymentDetails";
 import AdminPayments from "./pages/AdminPayments";
 import Marketing from "./pages/Marketing";
 import CustomerPromotions from "./pages/CustomerPromotions";
+import Support from "./pages/Support";
+import CustomerSupport from "./pages/CustomerSupport";
 import { CartProvider } from "./contexts/CartContext";
 import NotFound from "./pages/NotFound";
 
@@ -42,6 +44,16 @@ const App = () => (
                   </ProtectedRoute>
                 } />
                 <Route path="/profile" element={<Profile />} />
+                <Route path="/support" element={
+                  <ProtectedRoute allowedRoles={['admin', 'super_admin', 'manager', 'support_staff']}>
+                    <Support />
+                  </ProtectedRoute>
+                } />
+                <Route path="/customer-support" element={
+                  <ProtectedRoute allowedRoles={['customer']}>
+                    <CustomerSupport />
+                  </ProtectedRoute>
+                } />
                 <Route path="/marketing" element={
                   <ProtectedRoute allowedRoles={['admin', 'super_admin', 'manager', 'marketing_staff']}>
                     <Marketing />
